@@ -50,7 +50,7 @@ tryinvoice/
 3. **禁止擅自变更技术栈或跨 Task 扩充**：严格按 `docs/hld.md`、`docs/lld.md` 与当前 Task 文档实施；严禁向已定义好的 Task 追加新需求。
 4. **三级编号规范**：里程碑 `M1`..`Mn` → 任务 `M1.1`..`Mx.y` → 子任务 `M1.1-S1`..`Mx.y-Sz`。
 5. **体积与测试红线**：
-   - 单个 Task 总改动量控制 **≤ 2,000 行**；Subtask 建议 **≤ 800 行**。
+   - 单个 Task 预估总改动量尽量控制 **≤ 2,000 行**，只统计手写业务代码与测试代码，lockfile、自动生成文件、确定性生成工具、工程配置和文档不计；小幅技术性溢出（不超过 20%）且硬拆会破坏内聚性时，Planner 必须在热账本登记 `DEC-*` 例外并把放宽预算写入当轮 Spec，大幅超标必须退回 Antigravity 拆 Task。Subtask 建议 **≤ 800 行**。
    - 只保留“核心纯逻辑单测 + 关键路径集成/UI 测试”，禁止三层重复测试；新增测试代码满足 **`Test:Feat <= 1.3`** 或 **新增测试 `< 450` 行**（满足其一即可）。
 6. **安全与凭证红线**：严禁将 API Key、JWT、Supabase Secret、R2 密钥、用户银行卡完整卡号/证件号/税号写入日志或提交至 Git；后端凭证通过 `.env`（已加入 `.gitignore`）注入，Cloudflare Worker 凭证通过平台 Secret 注入，日志中敏感字段必须脱敏。
 7. **OpenAI 调用边界**：OpenAI API 仅作为 Tier 2 云端兜底，不得参与去重、配对、均分、小费剔除、分组、重命名、金额计算或 Excel 公式生成；调用必须经过 Cloudflare Worker 网关并记录不含原文和凭证的最小审计元数据（请求 ID、模型、耗时、Token 用量、结果状态）。未经当前 Task 明确授权，不得提前创建 Worker、配置生产密钥或产生真实 API 费用。
@@ -62,10 +62,11 @@ tryinvoice/
 
 ### 4.1 编排目录、运行粒度与当前模型
 
+- 权威约束的优先级固定为：用户最新明确指令与授权 → 项目根目录 `AGENTS.md` → 已冻结的 Task 文档及 HLD/LLD → `ralph-orca` 默认规则 → Planner 当轮 Spec。下层规则只能补充执行方法，不得削弱或覆盖上层约束；发现冲突必须 `task.replan`，不得在 Spec 中静默放宽。
 - `ralph/` 是本项目唯一编排中心：Hat 配置放在 `ralph/hats/`，运行配置放在 `ralph/runs/`，Prompt 放在 `ralph/prompts/`，后端包装器使用 `ralph/<backend>.mjs`。项目根目录禁止出现 `ralph.yml` 或 `ralph.*.yml`，避免误启动历史配置。
 - 一次 `ralph run` 默认必须连续完成一个完整 Milestone 下的全部 Task；不得把常规 Milestone 拆成多条按 Task 启动的命令。只有独立返工 Task 或专项补丁可以单独启动。
 - 新建或更新的运行配置默认使用 `max_iterations: 300`、`max_runtime_seconds: 86400`；已验收完成的运行配置应移入 `ralph/runs/archive/`。
-- 本项目当前 4-Hat 模型配置以 `ralph/hats/code-assist-control.yml` 为准：
+- 本项目各 Milestone 的实际 4-Hat 配置以启动命令 `-H` 指定文件为准；M4 使用 `ralph/hats/code-assist-m4.yml`：
   - `plan`：`./ralph/claude.mjs`，`sonnet`，`high`，显式 `--stage plan`。
   - `builder`：`./ralph/opencode.mjs`，`openai/gpt-6-luna`，`high`，显式 `--stage builder`。
   - `critic`：`./ralph/opencode.mjs`，`openai/gpt-6.2-sol`，`medium`，显式 `--stage critic`。
@@ -75,7 +76,7 @@ tryinvoice/
 ### 4.2 4-Hat 职责与标准事件流
 
 - `planner` 只能负责规划：读取当前 Task 文档、代码现状和权威进度账本，结合 Builder 能力，把当前一个 Task 拆成职责清楚、可独立验证的 Subtask，并写出允许/禁止改动路径、接口契约、不做范围和验收标准。Planner 禁止编写业务实现代码。
-- Task 规划建议不超过 2,000 行，Subtask 建议不超过 800 行；`.ralph/` 与 `logs/` 过程日志不计入业务代码量。拆分必须基于职责和可独立验收性，禁止仅为凑行数制造接口、重复测试或多轮交接。
+- Task 规划建议不超过 2,000 行，只统计手写业务与测试代码；lockfile、自动生成文件、确定性生成工具、工程配置、文档、`.ralph/` 与 `logs/` 不计。小幅技术性溢出（不超过 20%）仅能由 Planner 在不破坏 Task 冻结范围的前提下登记 `DEC-*` 例外并同步到 Spec；大幅超标必须退回 Antigravity 拆 Task。Subtask 建议不超过 800 行。拆分必须基于职责和可独立验收性，禁止仅为凑行数制造接口、重复测试或多轮交接。
 - `builder` 只能按当前 Subtask Spec 实现，禁止跨 Task 扩充、改变 HLD 技术栈或提前实现后续范围。
 - `critic` 只能按当前 Spec 验收，禁止临时加码。同一 Subtask 连续 6 次真实复核失败后，必须发布 `task.replan` 返回 Planner，禁止继续盲目重试。
 - `finalizer` 使用确定性命令核验交付物、改动范围和行数，更新 `.ralph/agent/*-progress.json`。每个 Subtask 完成后发布 `task.done` 返回 Planner；只有整个 Milestone 全部 Task 均已验收，才可发布 `LOOP_COMPLETE`。

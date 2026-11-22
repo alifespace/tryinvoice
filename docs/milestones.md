@@ -201,6 +201,9 @@
 - **验收标准**：从 `ios/project.yml` 全新生成工程，并在固定的 iPhone 16 / iOS 18.5 Simulator 上通过 `build-for-testing` 与 `test-without-building`。
 
 ### `M4.3-ios-auth-network-and-account`：Supabase 登录、契约网络层与账号管理
+
+> **执行复核记录（2026-11-22）**：对基线 `7f49914cc0452320ce1caf56f4808f1eb02d511a` 上的 S1/S2 冻结候选重新按当前权威口径核算：手写业务代码改动 898 行、测试代码 982 行，计入 Task 预算共 1,880 行；自动生成 API 类型 118 行、确定性生成工具 235 行、工程配置 13 行和文档 19 行不计入 Task 预算。该候选未超过 2,000 行，无需登记溢出例外或拆分 Task；原始 diff 仍须在验收报告中如实记录为新增 2,253 行、删除 12 行。S1/S2 当前仅证明单组件离线准备完成，不等同于 M4.3 可交付。最终验收必须在同一冻结提交上完成组合接缝：Supabase 测试账号建立会话并恢复、会话向 APIClient 提供 Bearer Token、受保护的最小 API 返回成功、Token 失效进入可恢复登录状态，并由 GitHub Actions 提供真实 Swift 编译、模拟器 XCTest 与 `.xcresult`。真实操作前由 Planner 登记 attempt ID、提交 SHA、目标分支和 Secrets 前置；GitHub Actions 持有编译测试生命周期并生成制品，异常或结果未知时按 SHA/run ID 对账，禁止盲目重跑。
+
 - **目标**：实现单账号邮箱/密码登录、会话恢复与刷新、OpenAPI 强类型网络层、Bearer JWT 注入及账号删除入口。
 - **前置依赖**：`M4.1-test-backend-environment`、`M4.1-fix-deployment-bootstrap`、`M4.1-fix-supabase-jwks-auth`、`M4.2-ios-project-scaffold-and-ci`。
 - **范围与约束**：优先复用官方 Supabase Swift 与 Swift OpenAPI 工具链；不提供公开注册、团队或多账号切换；测试密码只存 GitHub/平台 Secrets。
