@@ -205,6 +205,8 @@
 > **执行复核记录（2026-11-22）**：对基线 `7f49914cc0452320ce1caf56f4808f1eb02d511a` 上的 S1/S2 冻结候选重新按当前权威口径核算：手写业务代码改动 898 行、测试代码 982 行，计入 Task 预算共 1,880 行；自动生成 API 类型 118 行、确定性生成工具 235 行、工程配置 13 行和文档 19 行不计入 Task 预算。该候选未超过 2,000 行，无需登记溢出例外或拆分 Task；原始 diff 仍须在验收报告中如实记录为新增 2,253 行、删除 12 行。S1/S2 当前仅证明单组件离线准备完成，不等同于 M4.3 可交付。最终验收必须在同一冻结提交上完成组合接缝：Supabase 测试账号建立会话并恢复、会话向 APIClient 提供 Bearer Token、受保护的最小 API 返回成功、Token 失效进入可恢复登录状态，并由 GitHub Actions 提供真实 Swift 编译、模拟器 XCTest 与 `.xcresult`。真实操作前由 Planner 登记 attempt ID、提交 SHA、目标分支和 Secrets 前置；GitHub Actions 持有编译测试生命周期并生成制品，异常或结果未知时按 SHA/run ID 对账，禁止盲目重跑。
 >
 > 本次外部操作授权与入口检查见 `docs/acceptance/M4.3-github-actions-authorization.md`。Attempt `M4-IOS-CI-20261122-02` 已获一次推送与一次 Actions 触发授权，但当前入口为 `not_ready`：既有 workflow 未注入测试账号，仓库尚无对应 Actions Secret 名称，Planner 必须先在原 Task 范围内补齐最小真实接缝测试并重新经过本地复核，禁止立即消费 CI 机会。
+>
+> **后续状态**：S3 本地候选及五个 Actions Secret 已准备完成；由于 S3 是原授权后的新增候选，入口现为 `secrets_ready_candidate_reauth_required`。项目所有者须明确授权当前 S1/S2/S3 冻结清单后，Planner 才能登记完整 SHA 并消费唯一一次 push/Actions。
 
 - **目标**：实现单账号邮箱/密码登录、会话恢复与刷新、OpenAPI 强类型网络层、Bearer JWT 注入及账号删除入口。
 - **前置依赖**：`M4.1-test-backend-environment`、`M4.1-fix-deployment-bootstrap`、`M4.1-fix-supabase-jwks-auth`、`M4.2-ios-project-scaffold-and-ci`。
