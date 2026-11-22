@@ -207,6 +207,8 @@
 > 本次外部操作授权与入口检查见 `docs/acceptance/M4.3-github-actions-authorization.md`。Attempt `M4-IOS-CI-20261122-02` 已获一次推送与一次 Actions 触发授权，但当前入口为 `not_ready`：既有 workflow 未注入测试账号，仓库尚无对应 Actions Secret 名称，Planner 必须先在原 Task 范围内补齐最小真实接缝测试并重新经过本地复核，禁止立即消费 CI 机会。
 >
 > **后续状态**：S3 本地候选及五个 Actions Secret 已准备完成；由于 S3 是原授权后的新增候选，入口现为 `secrets_ready_candidate_reauth_required`。项目所有者须明确授权当前 S1/S2/S3 冻结清单后，Planner 才能登记完整 SHA 并消费唯一一次 push/Actions。
+>
+> **当前授权状态**：项目所有者已明确授权当前 S1/S2/S3 冻结候选使用 Attempt `M4-IOS-CI-20261122-02` 执行唯一一次专用分支非强推和 Actions；五个 Secret 名称齐全，目标分支与既有 run 均无冲突。入口为 `authorized_ready_for_ralph_checkpoint`，仍须由 Ralph完成提交 SHA/哈希冻结、Critic 参数复核和热账本 write-ahead checkpoint 后才可推送。
 
 - **目标**：实现单账号邮箱/密码登录、会话恢复与刷新、OpenAPI 强类型网络层、Bearer JWT 注入及账号删除入口。
 - **前置依赖**：`M4.1-test-backend-environment`、`M4.1-fix-deployment-bootstrap`、`M4.1-fix-supabase-jwks-auth`、`M4.2-ios-project-scaffold-and-ci`。
