@@ -194,8 +194,48 @@ struct ExpenseType: Codable, Equatable, Sendable {
     }
 }
 
+struct ExportOut: Codable, Equatable, Sendable {
+    let downloadUrl: String
+    let expiresIn: Int
+    let jobId: String
+    let status: String
+    let transactions: Int
+    let vouchers: Int
+
+    enum CodingKeys: String, CodingKey {
+        case downloadUrl = "download_url"
+        case expiresIn = "expires_in"
+        case jobId = "job_id"
+        case status
+        case transactions
+        case vouchers
+    }
+}
+
 struct HTTPValidationError: Codable, Equatable, Sendable {
     let detail: [ValidationError]?
+}
+
+struct JobOut: Codable, Equatable, Sendable {
+    let batchId: String
+    let downloadUrl: String?
+    let errorMessage: String?
+    let expiresIn: Int?
+    let jobId: String
+    let jobType: String
+    let progress: Int
+    let status: String
+
+    enum CodingKeys: String, CodingKey {
+        case batchId = "batch_id"
+        case downloadUrl = "download_url"
+        case errorMessage = "error_message"
+        case expiresIn = "expires_in"
+        case jobId = "job_id"
+        case jobType = "job_type"
+        case progress
+        case status
+    }
 }
 
 struct NamingAndExport: Codable, Equatable, Sendable {

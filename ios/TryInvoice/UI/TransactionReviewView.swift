@@ -4,22 +4,28 @@ import SwiftUI
 struct TransactionReviewView: View {
     @StateObject private var viewModel: TransactionReviewViewModel
     private let batchId: UUID
+    private let batchTitle: String
     private let images: any DocumentImageSource
     private let linkCandidates: any LinkCandidateSource
+    private let exportAPI: any ExportAPI
     @State private var sourceCandidates: [LinkCandidate] = []
 
     init(
         batchId: UUID,
+        batchTitle: String,
         api: any TransactionReviewAPI,
         images: any DocumentImageSource,
-        linkCandidates: any LinkCandidateSource
+        linkCandidates: any LinkCandidateSource,
+        exportAPI: any ExportAPI
     ) {
         _viewModel = StateObject(
             wrappedValue: TransactionReviewViewModel(batchId: batchId, api: api)
         )
         self.batchId = batchId
+        self.batchTitle = batchTitle
         self.images = images
         self.linkCandidates = linkCandidates
+        self.exportAPI = exportAPI
     }
 
     var body: some View {
@@ -60,6 +66,14 @@ struct TransactionReviewView: View {
             }
         }
         .navigationTitle("复核")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink("导出") {
+                    ExportView(batchId: batchId, batchTitle: batchTitle, api: exportAPI)
+                }
+                .accessibilityIdentifier("review.export")
+            }
+        }
         .errorBanner(bannerError)
         .refreshable {
             await viewModel.reload()
