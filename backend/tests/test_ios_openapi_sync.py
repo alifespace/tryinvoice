@@ -109,3 +109,39 @@ def test_generated_review_and_template_models_keep_contract_shape() -> None:
     assert "let tipAmount: JSONValue?" in patch
     assert 'case tipAmount = "tip_amount"' in patch
     assert "let rules: RuleTemplateDSL?" in template_patch
+
+
+def test_generated_export_models_keep_contract_shape() -> None:
+    generated = _SYNC.render_types(json.loads(CONTRACT.read_text(encoding="utf-8")))
+    export = generated.split("struct ExportOut:", maxsplit=1)[1].split(
+        "\n}", maxsplit=1
+    )[0]
+    job = generated.split("struct JobOut:", maxsplit=1)[1].split("\n}", maxsplit=1)[0]
+
+    export_fields = {
+        line.strip() for line in export.splitlines() if line.strip().startswith("let ")
+    }
+    assert export_fields == {
+        "let downloadUrl: String",
+        "let expiresIn: Int",
+        "let jobId: String",
+        "let status: String",
+        "let transactions: Int",
+        "let vouchers: Int",
+    }
+
+    job_fields = {
+        line.strip() for line in job.splitlines() if line.strip().startswith("let ")
+    }
+    assert job_fields == {
+        "let batchId: String",
+        "let downloadUrl: String?",
+        "let errorMessage: String?",
+        "let expiresIn: Int?",
+        "let jobId: String",
+        "let jobType: String",
+        "let progress: Int",
+        "let status: String",
+    }
+    assert 'case downloadUrl = "download_url"' in export
+    assert 'case jobType = "job_type"' in job

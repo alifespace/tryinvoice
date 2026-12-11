@@ -29,9 +29,11 @@ struct BatchListView: View {
                     NavigationLink(batch.title) {
                         TransactionReviewView(
                             batchId: batch.id,
+                            batchTitle: batch.title,
                             api: services.reviewAPI,
                             images: services.images,
-                            linkCandidates: services.linkCandidates
+                            linkCandidates: services.linkCandidates,
+                            exportAPI: services.exportAPI
                         )
                     }
                     .accessibilityIdentifier("review.batch.\(batch.id.uuidString)")
