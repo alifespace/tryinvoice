@@ -153,6 +153,60 @@ struct APIClient {
         return try decode(TemplateOut.self, from: data)
     }
 
+    func triggerExport(batchId: UUID) async throws -> ExportOut {
+        let request = try makeRequest(
+            path: "batches/\(batchId.uuidString.lowercased())/export",
+            method: "POST"
+        )
+        let (data, response) = try await perform(request, authenticated: true)
+        switch response.statusCode {
+        case 409:
+            throw ExportError.conflict
+        case 404:
+            throw ExportError.notFound
+        default:
+            break
+        }
+        try validate(response, expectedStatus: 200)
+        return try decode(ExportOut.self, from: data)
+    }
+
+    func getExportJob(jobId: UUID) async throws -> JobOut {
+        let request = try makeRequest(
+            path: "jobs/\(jobId.uuidString.lowercased())",
+            method: "GET"
+        )
+        let (data, response) = try await perform(request, authenticated: true)
+        if response.statusCode == 404 {
+            throw ExportError.notFound
+        }
+        try validate(response, expectedStatus: 200)
+        return try decode(JobOut.self, from: data)
+    }
+
+    /// 预签名下载：不附带 `Authorization`，禁用缓存，避免凭证与过期内容外泄。
+    func downloadExport(from url: URL) async throws -> Data {
+        var request = URLRequest(url: url, timeoutInterval: timeout)
+        request.httpMethod = "GET"
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("no-cache, no-store", forHTTPHeaderField: "Cache-Control")
+        request.setValue("no-cache", forHTTPHeaderField: "Pragma")
+
+        let (data, response) = try await perform(request, authenticated: false)
+        switch response.statusCode {
+        case 200...299:
+            return data
+        case 403, 410:
+            throw ExportError.urlExpired
+        case 404:
+            throw ExportError.notFound
+        case 500...599:
+            throw AppError.server
+        default:
+            throw ExportError.downloadFailed
+        }
+    }
+
     func upload(to url: URL, fileURL: URL, contentType: String) async throws {
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpMethod = "PUT"
@@ -336,3 +390,5 @@ struct APIClient {
 }
 
 extension APIClient: UploadAPI {}
+
+extension APIClient: ExportAPI {}

@@ -17,6 +17,7 @@ struct ReviewServices {
     let templateAPI: any TemplateAPI
     let images: any DocumentImageSource
     let linkCandidates: any LinkCandidateSource
+    let exportAPI: any ExportAPI
 }
 
 /// 从本地已回填服务端 ID 的文档取候选；只读、不写盘。
