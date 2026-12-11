@@ -40,7 +40,8 @@ struct AppEnvironment {
     init(
         uiTestConfiguration configuration: AppConfiguration,
         authService: any AuthService,
-        deleteAccount: (() async throws -> Void)?
+        deleteAccount: (() async throws -> Void)?,
+        arguments: [String] = ProcessInfo.processInfo.arguments
     ) {
         self.configuration = configuration
         self.error = nil
@@ -50,7 +51,11 @@ struct AppEnvironment {
         self.uploadQueue = nil
         self.connectivity = nil
         let capture = Thread.isMainThread
-            ? MainActor.assumeIsolated { Self.makeUITestCaptureServices() }
+            ? MainActor.assumeIsolated {
+                Self.makeUITestCaptureServices(
+                    exportAPI: UITestExportAPI.from(arguments: arguments)
+                )
+            }
             : nil
         self.importPipeline = capture?.pipeline
         self.captureStore = capture?.store
@@ -82,7 +87,8 @@ struct AppEnvironment {
                 return AppEnvironment(
                     uiTestConfiguration: configuration,
                     authService: authStub,
-                    deleteAccount: {}
+                    deleteAccount: {},
+                    arguments: arguments
                 )
             }
             #endif
@@ -115,7 +121,8 @@ struct AppEnvironment {
                     reviewAPI: apiClient,
                     templateAPI: apiClient,
                     images: StoreDocumentImageSource(store: upload.store),
-                    linkCandidates: StoreLinkCandidateSource(store: upload.store)
+                    linkCandidates: StoreLinkCandidateSource(store: upload.store),
+                    exportAPI: apiClient
                 )
             }
             return AppEnvironment(
@@ -159,7 +166,9 @@ struct AppEnvironment {
 #if DEBUG
     /// UI 测试用内存容器 + 临时 RawVault；装配失败返回 nil，不影响登录与首页启动。
     @MainActor
-    private static func makeUITestCaptureServices() -> (
+    private static func makeUITestCaptureServices(
+        exportAPI: any ExportAPI
+    ) -> (
         pipeline: ImportPipeline,
         store: LocalStore,
         review: ReviewServices
@@ -187,7 +196,8 @@ struct AppEnvironment {
                 reviewAPI: UITestReviewAPI(),
                 templateAPI: UITestTemplateAPI(),
                 images: UITestImageSource(),
-                linkCandidates: UITestLinkCandidateSource()
+                linkCandidates: UITestLinkCandidateSource(),
+                exportAPI: exportAPI
             )
         )
     }
