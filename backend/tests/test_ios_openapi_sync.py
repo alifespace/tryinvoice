@@ -69,6 +69,13 @@ def test_generated_models_keep_field_order_and_contract_optionality() -> None:
     assert "let loc: [JSONValue]" in generated
 
 
+def test_generated_upload_models_cover_upload_contract() -> None:
+    generated = _SYNC.render_types(json.loads(CONTRACT.read_text(encoding="utf-8")))
+    assert "struct PresignRequest:" in generated
+    assert "let clientOcrJson: JSONValue?" in generated
+    assert "let uploadUrl: String?" in generated
+
+
 def test_contract_schema_change_changes_generated_output() -> None:
     contract = json.loads(CONTRACT.read_text(encoding="utf-8"))
     baseline = _SYNC.render_types(contract)
@@ -80,3 +87,61 @@ def test_contract_schema_change_changes_generated_output() -> None:
 
     assert changed != baseline
     assert "let title: Int" in changed
+
+
+def test_generated_review_and_template_models_keep_contract_shape() -> None:
+    generated = _SYNC.render_types(json.loads(CONTRACT.read_text(encoding="utf-8")))
+    list_out = generated.split("struct TransactionListOut:", maxsplit=1)[1].split(
+        "\n}", maxsplit=1
+    )[0]
+    patch = generated.split("struct TransactionPatch:", maxsplit=1)[1].split(
+        "\n}", maxsplit=1
+    )[0]
+    template_patch = generated.split("struct TemplatePatch:", maxsplit=1)[1].split(
+        "\n}", maxsplit=1
+    )[0]
+    assert "let batchId: String" in list_out
+    assert (
+        list_out.index("let groups: [CategoryGroup]")
+        < list_out.index("let missingAlerts: [JSONValue]")
+        < list_out.index("let status: String")
+    )
+    assert "let tipAmount: JSONValue?" in patch
+    assert 'case tipAmount = "tip_amount"' in patch
+    assert "let rules: RuleTemplateDSL?" in template_patch
+
+
+def test_generated_export_models_keep_contract_shape() -> None:
+    generated = _SYNC.render_types(json.loads(CONTRACT.read_text(encoding="utf-8")))
+    export = generated.split("struct ExportOut:", maxsplit=1)[1].split(
+        "\n}", maxsplit=1
+    )[0]
+    job = generated.split("struct JobOut:", maxsplit=1)[1].split("\n}", maxsplit=1)[0]
+
+    export_fields = {
+        line.strip() for line in export.splitlines() if line.strip().startswith("let ")
+    }
+    assert export_fields == {
+        "let downloadUrl: String",
+        "let expiresIn: Int",
+        "let jobId: String",
+        "let status: String",
+        "let transactions: Int",
+        "let vouchers: Int",
+    }
+
+    job_fields = {
+        line.strip() for line in job.splitlines() if line.strip().startswith("let ")
+    }
+    assert job_fields == {
+        "let batchId: String",
+        "let downloadUrl: String?",
+        "let errorMessage: String?",
+        "let expiresIn: Int?",
+        "let jobId: String",
+        "let jobType: String",
+        "let progress: Int",
+        "let status: String",
+    }
+    assert 'case downloadUrl = "download_url"' in export
+    assert 'case jobType = "job_type"' in job

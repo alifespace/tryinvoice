@@ -16,7 +16,33 @@ SCHEMA_NAMES = (
     "BatchCreate",
     "BatchOut",
     "BatchPage",
+    "Category",
+    "CategoryGroup",
+    "ComplianceRules",
+    "ConfirmRequest",
+    "DocumentOut",
+    "ExpenseType",
+    "ExportOut",
     "HTTPValidationError",
+    "JobOut",
+    "NamingAndExport",
+    "PresignRequest",
+    "PresignResponse",
+    "Region",
+    "RegionGroup",
+    "RegionHierarchy",
+    "RegionScope",
+    "RuleTemplateDSL",
+    "ScopeGroup",
+    "TemplateClone",
+    "TemplateCreate",
+    "TemplateOut",
+    "TemplatePatch",
+    "TipExclusion",
+    "TransactionDocumentOut",
+    "TransactionListOut",
+    "TransactionOut",
+    "TransactionPatch",
     "ValidationError",
 )
 
@@ -114,6 +140,11 @@ def _union_type(
         return swift_type, nullable
     simple_types = {"boolean", "integer", "number", "string"}
     if all(variant.get("type") in simple_types for variant in non_null):
+        return "JSONValue", nullable
+    # Free-form JSON payloads (object/array, optionally null) stay opaque.
+    if all(
+        variant.get("type") in {"object", "array"} for variant in non_null
+    ) and len(non_null) > 1:
         return "JSONValue", nullable
     raise ValueError(f"Unsupported anyOf schema: {schema!r}")
 
