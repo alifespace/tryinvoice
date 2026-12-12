@@ -81,6 +81,78 @@ final class AuthViewModelTests: XCTestCase {
         XCTAssertEqual(calls.signOutCount, 1)
     }
 
+    func testSignOutClearsSessionStateAndLocalCache() async {
+        let service = StubAuthService(session: AuthSession(userEmail: "user@example.test"))
+        let cache = LocalCacheSpy()
+        let viewModel = AuthViewModel(
+            authService: service,
+            deleteAccount: nil,
+            configurationError: nil,
+            clearLocalCache: { cache.cleanup() }
+        )
+        await viewModel.restore()
+
+        await viewModel.signOut()
+
+        XCTAssertEqual(viewModel.state, .signedOut)
+        XCTAssertEqual(cache.count, 1)
+    }
+
+    func testDeleteSuccessClearsLocalCacheButServerFailureKeepsIt() async {
+        let successService = StubAuthService(session: AuthSession(userEmail: "user@example.test"))
+        let successCache = LocalCacheSpy()
+        let successModel = AuthViewModel(
+            authService: successService,
+            deleteAccount: {},
+            configurationError: nil,
+            clearLocalCache: { successCache.cleanup() }
+        )
+        await successModel.restore()
+
+        await successModel.deleteAccount()
+
+        XCTAssertEqual(successModel.state, .signedOut)
+        XCTAssertEqual(successCache.count, 1)
+
+        let failureService = StubAuthService(session: AuthSession(userEmail: "user@example.test"))
+        let failureCache = LocalCacheSpy()
+        let failureModel = AuthViewModel(
+            authService: failureService,
+            deleteAccount: { throw AppError.server },
+            configurationError: nil,
+            clearLocalCache: { failureCache.cleanup() }
+        )
+        await failureModel.restore()
+
+        await failureModel.deleteAccount()
+
+        XCTAssertEqual(failureModel.state, .signedIn("user@example.test"))
+        XCTAssertEqual(failureCache.count, 0)
+    }
+
+    func testDeleteCleanupPendingRetryClearsLocalCacheAgain() async {
+        let service = StubAuthService(
+            session: AuthSession(userEmail: "user@example.test"),
+            clearLocalSessionErrorsRemaining: 1
+        )
+        let cache = LocalCacheSpy()
+        let viewModel = AuthViewModel(
+            authService: service,
+            deleteAccount: {},
+            configurationError: nil,
+            clearLocalCache: { cache.cleanup() }
+        )
+        await viewModel.restore()
+
+        await viewModel.deleteAccount()
+        XCTAssertEqual(viewModel.state, .accountDeletedCleanupPending)
+        XCTAssertEqual(cache.count, 1)
+
+        await viewModel.retryLocalCleanup()
+        XCTAssertEqual(viewModel.state, .signedOut)
+        XCTAssertEqual(cache.count, 2)
+    }
+
     func testDeleteSuccessClearsLocalSessionAndFailureKeepsSignedIn() async {
         let successService = StubAuthService(
             session: AuthSession(userEmail: "user@example.test"),
@@ -405,6 +477,14 @@ private actor StubAuthService: AuthService {
         email: String?
     ) {
         (restoreSessionCount, signInCount, signOutCount, clearLocalSessionCount, email)
+    }
+}
+
+private final class LocalCacheSpy {
+    private(set) var count = 0
+
+    func cleanup() {
+        count += 1
     }
 }
 

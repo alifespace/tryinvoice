@@ -11,7 +11,8 @@ struct RootView: View {
             wrappedValue: AuthViewModel(
                 authService: environment.authService,
                 deleteAccount: environment.deleteAccount,
-                configurationError: environment.authConfigurationError
+                configurationError: environment.authConfigurationError,
+                clearLocalCache: environment.clearLocalCache
             )
         )
     }

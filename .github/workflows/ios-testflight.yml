@@ -1,0 +1,48 @@
+name: iOS TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload_to_testflight:
+        description: "Upload a signed archive to TestFlight"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      XCODE_APP: /Applications/Xcode_16.4.app
+      XCODEGEN_VERSION: 2.42.0
+    steps:
+      # v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Select Xcode
+        run: sudo xcode-select -s "$XCODE_APP"
+      - name: Probe Apple toolchain
+        run: xcodebuild -version && swift --version
+      - name: Archive for TestFlight
+        env:
+          UPLOAD_TO_TESTFLIGHT: ${{ inputs.upload_to_testflight }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_SIGNING_CERT_P12_BASE64: ${{ secrets.APPLE_SIGNING_CERT_P12_BASE64 }}
+          APPLE_SIGNING_CERT_PASSWORD: ${{ secrets.APPLE_SIGNING_CERT_PASSWORD }}
+          APPLE_PROVISIONING_PROFILE_APP_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_APP_BASE64 }}
+          APPLE_PROVISIONING_PROFILE_SHARE_EXT_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_SHARE_EXT_BASE64 }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_P8_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8_BASE64 }}
+          TRYINVOICE_RELEASE_API_BASE_URL: ${{ secrets.TRYINVOICE_RELEASE_API_BASE_URL }}
+          TRYINVOICE_RELEASE_SUPABASE_URL: ${{ secrets.TRYINVOICE_RELEASE_SUPABASE_URL }}
+          TRYINVOICE_RELEASE_SUPABASE_ANON_KEY: ${{ secrets.TRYINVOICE_RELEASE_SUPABASE_ANON_KEY }}
+        run: bash ios/scripts/ci-testflight-archive.sh

@@ -12,6 +12,7 @@ struct AppEnvironment {
     let captureStore: LocalStore?
     let reviewServices: ReviewServices?
     let sharedImportConsumer: SharedImportConsumer?
+    let clearLocalCache: (() -> Void)?
 
     init(
         configuration: AppConfiguration,
@@ -23,7 +24,8 @@ struct AppEnvironment {
         importPipeline: ImportPipeline? = nil,
         captureStore: LocalStore? = nil,
         reviewServices: ReviewServices? = nil,
-        sharedImportConsumer: SharedImportConsumer? = nil
+        sharedImportConsumer: SharedImportConsumer? = nil,
+        clearLocalCache: (() -> Void)? = nil
     ) {
         self.configuration = configuration
         self.error = nil
@@ -37,6 +39,7 @@ struct AppEnvironment {
         self.captureStore = captureStore
         self.reviewServices = reviewServices
         self.sharedImportConsumer = sharedImportConsumer
+        self.clearLocalCache = clearLocalCache
     }
 
 #if DEBUG
@@ -64,6 +67,7 @@ struct AppEnvironment {
         self.captureStore = capture?.store
         self.reviewServices = capture?.review
         self.sharedImportConsumer = nil
+        self.clearLocalCache = nil
     }
 #endif
 
@@ -79,6 +83,7 @@ struct AppEnvironment {
         self.captureStore = nil
         self.reviewServices = nil
         self.sharedImportConsumer = nil
+        self.clearLocalCache = nil
     }
 
     static func live(
@@ -113,7 +118,8 @@ struct AppEnvironment {
                 return AppEnvironment(
                     configuration: configuration,
                     authService: authService,
-                    authConfigurationError: .configurationMissing("API_BASE_URL")
+                    authConfigurationError: .configurationMissing("API_BASE_URL"),
+                    clearLocalCache: { ExportTempStore().cleanupAll() }
                 )
             }
             let apiClient = APIClient(baseURL: apiBaseURL, tokenProvider: authService)
@@ -139,7 +145,8 @@ struct AppEnvironment {
                 importPipeline: services?.pipeline,
                 captureStore: services?.store,
                 reviewServices: reviewServices,
-                sharedImportConsumer: services?.sharedImportConsumer
+                sharedImportConsumer: services?.sharedImportConsumer,
+                clearLocalCache: { ExportTempStore().cleanupAll() }
             )
         case let .failure(error):
             return AppEnvironment(error: error)

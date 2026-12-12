@@ -27,17 +27,20 @@ final class AuthViewModel: ObservableObject {
     private let authService: (any AuthService)?
     private let deleteAccountRequest: (() async throws -> Void)?
     private let configurationError: AppError?
+    private let clearLocalCache: (() -> Void)?
     private var accountOperation = AccountOperation.idle
     private var hasStartedRestore = false
 
     init(
         authService: (any AuthService)?,
         deleteAccount: (() async throws -> Void)?,
-        configurationError: AppError?
+        configurationError: AppError?,
+        clearLocalCache: (() -> Void)? = nil
     ) {
         self.authService = authService
         self.deleteAccountRequest = deleteAccount
         self.configurationError = configurationError
+        self.clearLocalCache = clearLocalCache
     }
 
     var displayError: AppError? {
@@ -124,6 +127,7 @@ final class AuthViewModel: ObservableObject {
         accountOperation = .signingOut
         do {
             try await authService.signOut()
+            clearLocalCache?()
             accountEmail = nil
             state = .signedOut
         } catch {
@@ -163,14 +167,9 @@ final class AuthViewModel: ObservableObject {
         // Lock out normal account actions as soon as the server confirms deletion.
         state = .accountDeletedCleanupPending
         accountOperation = .clearingDeletedAccountSession
-        do {
-            try await authService.clearLocalSession()
-            accountEmail = nil
-            state = .signedOut
-            actionError = nil
-        } catch {
-            actionError = .unknown
-        }
+        // 账号已删除：先清本地临时导出缓存，再清会话；会话清理失败时重试仍会再次清理缓存。
+        clearLocalCache?()
+        await clearDeletedAccountSession(authService)
         accountOperation = .idle
     }
 
@@ -187,13 +186,20 @@ final class AuthViewModel: ObservableObject {
             return
         }
         accountOperation = .clearingDeletedAccountSession
+        clearLocalCache?()
+        await clearDeletedAccountSession(authService)
+        accountOperation = .idle
+    }
+
+    /// 删除账号后的本地会话收尾；失败保持 `.accountDeletedCleanupPending` 供重试。
+    private func clearDeletedAccountSession(_ authService: any AuthService) async {
         do {
             try await authService.clearLocalSession()
             accountEmail = nil
             state = .signedOut
+            actionError = nil
         } catch {
             actionError = .unknown
         }
-        accountOperation = .idle
     }
 }

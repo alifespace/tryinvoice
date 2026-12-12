@@ -42,6 +42,7 @@ targets:
         SUPABASE_URL: "$(SUPABASE_URL)"
         SUPABASE_ANON_KEY: "$(SUPABASE_ANON_KEY)"
         NSCameraUsageDescription: "用于扫描纸质票据并在本机生成离线记录。"
+        NSPhotoLibraryUsageDescription: "用于从相册导入票据图片并在本机生成离线记录。"
         UILaunchScreen: {}
   TryInvoiceShareExtension:
     type: app-extension
@@ -63,6 +64,7 @@ targets:
       path: build/ShareExtension-Info.plist
       properties:
         CFBundleDisplayName: TryInvoice
+        NSPhotoLibraryUsageDescription: "用于从系统分享导入相册中的票据图片。"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).ShareViewController"

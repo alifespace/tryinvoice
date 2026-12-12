@@ -41,6 +41,9 @@ def test_project_declares_shared_scheme_and_generated_info_properties() -> None:
         "SUPABASE_URL": "$(SUPABASE_URL)",
         "SUPABASE_ANON_KEY": "$(SUPABASE_ANON_KEY)",
         "NSCameraUsageDescription": "用于扫描纸质票据并在本机生成离线记录。",
+        "NSPhotoLibraryUsageDescription": (
+            "用于从相册导入票据图片并在本机生成离线记录。"
+        ),
         "UILaunchScreen": {},
     }
     scheme = project["schemes"]["TryInvoice"]
@@ -69,6 +72,40 @@ def test_project_declares_unit_and_ui_test_targets() -> None:
         swift_sources = list((IOS / source_dir).glob("*.swift"))
         assert swift_sources
     assert len(bundle_ids) == 2
+
+
+def test_privacy_manifests_declare_required_reason_apis_and_permissions() -> None:
+    app_manifest = plistlib.loads(
+        (IOS / "TryInvoice/PrivacyInfo.xcprivacy").read_bytes()
+    )
+    extension_manifest = plistlib.loads(
+        (IOS / "TryInvoiceShareExtension/PrivacyInfo.xcprivacy").read_bytes()
+    )
+    for manifest in (app_manifest, extension_manifest):
+        assert manifest["NSPrivacyTracking"] is False
+        assert manifest["NSPrivacyTrackingDomains"] == []
+        assert manifest["NSPrivacyCollectedDataTypes"] == []
+
+    def declared_apis(manifest: dict) -> dict[str, list[str]]:
+        return {
+            entry["NSPrivacyAccessedAPIType"]: entry["NSPrivacyAccessedAPITypeReasons"]
+            for entry in manifest["NSPrivacyAccessedAPITypes"]
+        }
+
+    assert declared_apis(app_manifest) == {
+        "NSPrivacyAccessedAPICategoryUserDefaults": ["CA92.1"],
+        "NSPrivacyAccessedAPICategoryFileTimestamp": ["C617.1"],
+    }
+    assert declared_apis(extension_manifest) == {
+        "NSPrivacyAccessedAPICategoryFileTimestamp": ["C617.1"],
+    }
+
+    targets = _project()["targets"]
+    app_properties = targets["TryInvoice"]["info"]["properties"]
+    extension_properties = targets["TryInvoiceShareExtension"]["info"]["properties"]
+    assert app_properties["NSCameraUsageDescription"].strip()
+    for properties in (app_properties, extension_properties):
+        assert properties["NSPhotoLibraryUsageDescription"].strip()
 
 
 def test_share_extension_target_is_embedded_with_activation_rule() -> None:
