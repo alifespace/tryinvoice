@@ -27,6 +27,8 @@ targets:
     dependencies:
       - package: supabase-swift
         product: Auth
+      - target: TryInvoiceShareExtension
+        embed: true
     configFiles:
       Debug: Config/Debug.xcconfig
       Release: Config/Release.xcconfig
@@ -41,6 +43,32 @@ targets:
         SUPABASE_ANON_KEY: "$(SUPABASE_ANON_KEY)"
         NSCameraUsageDescription: "用于扫描纸质票据并在本机生成离线记录。"
         UILaunchScreen: {}
+  TryInvoiceShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: TryInvoiceShareExtension
+      - path: TryInvoice/Core/SharedQueue/SharedQueueConstants.swift
+      - path: TryInvoice/Core/SharedQueue/SharedQueueStore.swift
+      - path: TryInvoice/Core/SharedQueue/ShareIntakeCoordinator.swift
+      - path: TryInvoice/Core/Capture/ImportError.swift
+      - path: TryInvoice/Core/Store/FileHasher.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tryinvoice.TryInvoice.ShareExtension
+        CODE_SIGN_ENTITLEMENTS: TryInvoiceShareExtension/TryInvoiceShareExtension.entitlements
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        SKIP_INSTALL: "YES"
+    info:
+      path: build/ShareExtension-Info.plist
+      properties:
+        CFBundleDisplayName: TryInvoice
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).ShareViewController"
+          NSExtensionActivationRule:
+            NSExtensionActivationSupportsImageWithMaxCount: 10
+            NSExtensionActivationSupportsFileWithMaxCount: 10
   TryInvoiceTests:
     type: bundle.unit-test
     platform: iOS

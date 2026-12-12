@@ -1,3 +1,4 @@
+import plistlib
 import re
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -68,6 +69,87 @@ def test_project_declares_unit_and_ui_test_targets() -> None:
         swift_sources = list((IOS / source_dir).glob("*.swift"))
         assert swift_sources
     assert len(bundle_ids) == 2
+
+
+def test_share_extension_target_is_embedded_with_activation_rule() -> None:
+    project = _project()
+    targets = project["targets"]
+    assert {"target": "TryInvoiceShareExtension", "embed": True} in (
+        targets["TryInvoice"]["dependencies"]
+    )
+
+    extension = targets["TryInvoiceShareExtension"]
+    assert extension["type"] == "app-extension"
+    assert extension["platform"] == "iOS"
+    assert extension["info"]["path"] == "build/ShareExtension-Info.plist"
+    properties = extension["info"]["properties"]
+    assert properties["CFBundleDisplayName"] == "TryInvoice"
+    assert "TRUEPREDICATE" not in str(properties).upper()
+    service = properties["NSExtension"]
+    assert service["NSExtensionPointIdentifier"] == "com.apple.share-services"
+    assert service["NSExtensionPrincipalClass"] == (
+        "$(PRODUCT_MODULE_NAME).ShareViewController"
+    )
+    activation = service["NSExtensionActivationRule"]
+    assert activation["NSExtensionActivationSupportsImageWithMaxCount"] == 10
+    assert activation["NSExtensionActivationSupportsFileWithMaxCount"] == 10
+
+    base = extension["settings"]["base"]
+    assert base["PRODUCT_BUNDLE_IDENTIFIER"] == (
+        "com.tryinvoice.TryInvoice.ShareExtension"
+    )
+    assert base["CODE_SIGN_ENTITLEMENTS"] == (
+        "TryInvoiceShareExtension/TryInvoiceShareExtension.entitlements"
+    )
+    assert base["APPLICATION_EXTENSION_API_ONLY"] == "YES"
+    assert base["SKIP_INSTALL"] == "YES"
+    assert not re.search(r"(?im)^\s*(DEVELOPMENT_TEAM|PROVISIONING_PROFILE)", str(base))
+
+    expected_sources = {
+        "TryInvoiceShareExtension",
+        "TryInvoice/Core/SharedQueue/SharedQueueConstants.swift",
+        "TryInvoice/Core/SharedQueue/SharedQueueStore.swift",
+        "TryInvoice/Core/SharedQueue/ShareIntakeCoordinator.swift",
+        "TryInvoice/Core/Capture/ImportError.swift",
+        "TryInvoice/Core/Store/FileHasher.swift",
+    }
+    assert {source["path"] for source in extension["sources"]} == expected_sources
+    assert all((IOS / path).exists() for path in expected_sources)
+
+
+def test_share_extension_and_app_share_app_group_and_stay_foundation_only() -> None:
+    app_group = "group.com.tryinvoice.shared"
+    app_entitlements = plistlib.loads(
+        (IOS / "TryInvoice/TryInvoice.entitlements").read_bytes()
+    )
+    extension_entitlements = plistlib.loads(
+        (IOS / "TryInvoiceShareExtension")
+        .joinpath("TryInvoiceShareExtension.entitlements")
+        .read_bytes()
+    )
+    assert app_entitlements["com.apple.security.application-groups"] == [app_group]
+    assert "keychain-access-groups" in app_entitlements
+    assert extension_entitlements == {
+        "com.apple.security.application-groups": [app_group]
+    }
+
+    coordinator = (
+        IOS / "TryInvoice/Core/SharedQueue/ShareIntakeCoordinator.swift"
+    ).read_text()
+    assert set(re.findall(r"(?m)^import (\w+)$", coordinator)) == {
+        "Foundation",
+        "UniformTypeIdentifiers",
+    }
+    for path in (
+        "TryInvoice/Core/SharedQueue/SharedQueueConstants.swift",
+        "TryInvoice/Core/SharedQueue/SharedQueueStore.swift",
+        "TryInvoice/Core/SharedQueue/ShareIntakeCoordinator.swift",
+        "TryInvoiceShareExtension/ShareViewController.swift",
+        "TryInvoiceShareExtension/ShareSheetView.swift",
+    ):
+        contents = (IOS / path).read_text()
+        assert not re.search(r"(?m)^import SwiftData$", contents), path
+        assert not re.search(r"https?://", contents), path
 
 
 def test_project_uses_adhoc_signing_and_entitlements() -> None:

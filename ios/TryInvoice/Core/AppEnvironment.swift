@@ -11,6 +11,7 @@ struct AppEnvironment {
     let importPipeline: ImportPipeline?
     let captureStore: LocalStore?
     let reviewServices: ReviewServices?
+    let sharedImportConsumer: SharedImportConsumer?
 
     init(
         configuration: AppConfiguration,
@@ -21,7 +22,8 @@ struct AppEnvironment {
         connectivity: (any ConnectivityMonitor)? = nil,
         importPipeline: ImportPipeline? = nil,
         captureStore: LocalStore? = nil,
-        reviewServices: ReviewServices? = nil
+        reviewServices: ReviewServices? = nil,
+        sharedImportConsumer: SharedImportConsumer? = nil
     ) {
         self.configuration = configuration
         self.error = nil
@@ -34,6 +36,7 @@ struct AppEnvironment {
         self.importPipeline = importPipeline
         self.captureStore = captureStore
         self.reviewServices = reviewServices
+        self.sharedImportConsumer = sharedImportConsumer
     }
 
 #if DEBUG
@@ -60,6 +63,7 @@ struct AppEnvironment {
         self.importPipeline = capture?.pipeline
         self.captureStore = capture?.store
         self.reviewServices = capture?.review
+        self.sharedImportConsumer = nil
     }
 #endif
 
@@ -74,6 +78,7 @@ struct AppEnvironment {
         self.importPipeline = nil
         self.captureStore = nil
         self.reviewServices = nil
+        self.sharedImportConsumer = nil
     }
 
     static func live(
@@ -133,7 +138,8 @@ struct AppEnvironment {
                 connectivity: services?.monitor,
                 importPipeline: services?.pipeline,
                 captureStore: services?.store,
-                reviewServices: reviewServices
+                reviewServices: reviewServices,
+                sharedImportConsumer: services?.sharedImportConsumer
             )
         case let .failure(error):
             return AppEnvironment(error: error)
@@ -152,11 +158,23 @@ struct AppEnvironment {
                 container: container,
                 vault: try RawVault(root: RawVault.defaultRoot)
             )
+            let pipeline = ImportPipeline(store: store, engine: VisionOCREngine())
+            let sharedImportConsumer: SharedImportConsumer?
+            if let sharedQueue = SharedQueueStore.appGroupStore() {
+                sharedImportConsumer = SharedImportConsumer(
+                    queue: sharedQueue,
+                    store: store,
+                    pipeline: pipeline
+                )
+            } else {
+                sharedImportConsumer = nil
+            }
             return UploadServices(
                 queue: UploadQueue(store: store, api: api),
                 monitor: NWPathConnectivityMonitor(),
                 store: store,
-                pipeline: ImportPipeline(store: store, engine: VisionOCREngine())
+                pipeline: pipeline,
+                sharedImportConsumer: sharedImportConsumer
             )
         } catch {
             return nil
@@ -217,4 +235,5 @@ private struct UploadServices: Sendable {
     let monitor: any ConnectivityMonitor
     let store: LocalStore
     let pipeline: ImportPipeline
+    let sharedImportConsumer: SharedImportConsumer?
 }

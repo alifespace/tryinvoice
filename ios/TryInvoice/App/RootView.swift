@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     let environment: AppEnvironment
     @StateObject private var viewModel: AuthViewModel
+    @Environment(\.scenePhase) private var scenePhase
 
     init(environment: AppEnvironment) {
         self.environment = environment
@@ -62,6 +63,11 @@ struct RootView: View {
                         }
                     }
                     .task { await runUploadQueue() }
+                    .task { await drainSharedImports() }
+                    .onChange(of: scenePhase) { _, phase in
+                        guard phase == .active else { return }
+                        Task { await drainSharedImports() }
+                    }
                 case .accountDeletedCleanupPending:
                     AccountView(
                         viewModel: viewModel,
@@ -72,6 +78,12 @@ struct RootView: View {
             .navigationTitle(viewModel.navigationTitle)
         }
         .task { await viewModel.restore() }
+    }
+
+    /// 登录后与每次回到前台时消费共享队列；消费器自身防重入。
+    private func drainSharedImports() async {
+        guard let consumer = environment.sharedImportConsumer else { return }
+        _ = await consumer.drain()
     }
 
     /// 登录后才启动上传队列；视图消失时 `.task` 取消，队列随之停止。

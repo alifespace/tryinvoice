@@ -114,6 +114,24 @@ final class LocalStore {
             .sorted { $0.createdAt > $1.createdAt }
     }
 
+    /// 只读：全部本地批次，按创建时间倒序；供共享导入解析与批次快照同步使用。
+    func allBatches() -> [LocalBatch] {
+        guard let batches = try? context.fetch(FetchDescriptor<LocalBatch>()) else {
+            return []
+        }
+        return batches.sorted {
+            ($0.createdAt, $0.id.uuidString) > ($1.createdAt, $1.id.uuidString)
+        }
+    }
+
+    /// 只读：按本地批次 ID 查找；不存在返回 nil，由调用方决定回退策略。
+    func batch(byId id: UUID) -> LocalBatch? {
+        guard let batches = try? context.fetch(FetchDescriptor<LocalBatch>()) else {
+            return nil
+        }
+        return batches.first { $0.id == id }
+    }
+
     /// 只读：某批次已回填服务端 ID 的文档，按创建时间升序；供复核页关联候选使用。
     func linkCandidates(forBatchServerId id: UUID) -> [(id: UUID, name: String)] {
         guard let documents = try? context.fetch(FetchDescriptor<LocalDocument>()) else {
