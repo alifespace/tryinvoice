@@ -25,15 +25,11 @@ seed、Render Live 和 GitHub Actions 回执，不得重复消费真实资源。
 可复现的容器初始化入口，再实现 Supabase ES256/JWKS 鉴权并补齐真实测试账号冒烟；随后由 Critic/
 Finalizer 收尾 M4.1/M4.2，满足依赖后继续 M4.3。M4.2 已有真实云端回执，不得再次触发同一 CI。
 
-以下事项均未因恢复本管线而获得授权：再次重置 Supabase 密码，创建 Auth 用户或 Storage
-bucket，执行远端迁移，创建 Render 服务，推送 GitHub，触发 Actions，产生真实 OpenAI 费用，使用真机
-权限或对外分享。任何 Hat 不得自行实施这些操作。
+已获连续自动授权的外部操作：M4.3-M4.7 在通过本地七项门禁、Critic 复核与 Finalizer 写入 `started:false` 检查点后，允许由 Planner 自动执行向专用 `ci/*` 分支的非强推并触发公开免费 `ios-ci.yml`（单 Task 最多自动 5 次尝试；失败或结果未知先按 SHA/run ID 对账再修复，禁止强推或删远端分支）。
 
-当一个 Subtask 的本地候选已通过 Critic、但 Task 验收还依赖真实外部回执时，Finalizer 将其标记为
-`prepared`/`waiting_manual` 并冷归档，Planner 优先推进其他不依赖该回执的工作。所有可执行工作完成、
-只剩人工门禁时，Planner 在热账本写明冻结候选、完整待执行步骤、attempt 前置与清理方式后发布
-`loop.cancel` 安全停机。取得真实回执后，用同一 run 配置加 `--continue` 恢复；Planner 对账后只在
-确已通过 Critic 的恢复场景发布 `review.accepted` 唤醒 Finalizer，禁止跳过未完成验收。
+以下事项均未获得授权：再次重置 Supabase 密码，创建 Auth 用户或 Storage bucket，执行远端迁移，创建或修改 Render 服务，产生真实 OpenAI 费用，修改 GitHub Secrets，使用真机权限或对外分享。任何 Hat 不得自行实施这些操作。
+
+当且仅当遇到上述未授权人工门禁（如真机权限/分享）或达到单 Task 5 次 CI 自动上限且整轮无其他独立工作时，Planner 在热账本写明冻结候选、完整待执行步骤、attempt 前置与清理方式后发布 `loop.cancel` 安全停机；GitHub Actions CI 已放开连续授权，不得因等待 `-03` 等 CI 授权而停机。取得人工回执后，用同一 run 配置加 `--continue` 恢复；Planner 对账后只在确已通过 Critic 的恢复场景发布 `review.accepted` 唤醒 Finalizer，禁止跳过未完成验收。
 
 Swift 工程的真实编译、模拟器测试与 `.xcresult` 必须来自已授权 GitHub Actions；未运行不得填 pass。
 端侧 OCR 只使用 Vision；金额、去重、配对、均分、小费、分组、命名、Excel 与 ZIP 仍由确定性程序

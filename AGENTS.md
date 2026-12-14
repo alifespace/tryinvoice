@@ -66,11 +66,11 @@ tryinvoice/
 - `ralph/` 是本项目唯一编排中心：Hat 配置放在 `ralph/hats/`，运行配置放在 `ralph/runs/`，Prompt 放在 `ralph/prompts/`，后端包装器使用 `ralph/<backend>.mjs`。项目根目录禁止出现 `ralph.yml` 或 `ralph.*.yml`，避免误启动历史配置。
 - 一次 `ralph run` 默认必须连续完成一个完整 Milestone 下的全部 Task；不得把常规 Milestone 拆成多条按 Task 启动的命令。只有独立返工 Task 或专项补丁可以单独启动。
 - 新建或更新的运行配置默认使用 `max_iterations: 300`、`max_runtime_seconds: 86400`；已验收完成的运行配置应移入 `ralph/runs/archive/`。
-- 本项目各 Milestone 的实际 4-Hat 配置以启动命令 `-H` 指定文件为准；M4 使用 `ralph/hats/code-assist-m4.yml`：
-  - `plan`：`./ralph/claude.mjs`，`sonnet`，`high`，显式 `--stage plan`。
-  - `builder`：`./ralph/opencode.mjs`，`openai/gpt-6-luna`，`high`，显式 `--stage builder`。
-  - `critic`：`./ralph/opencode.mjs`，`openai/gpt-6.2-sol`，`medium`，显式 `--stage critic`。
-  - `finalizer`：`./ralph/opencode.mjs`，`openai/gpt-6.2-sol`，`medium`，显式 `--stage finalizer`。
+- 本项目各 Milestone 的实际 4-Hat 配置以启动命令 `-H` 指定文件为准；M4 使用 `ralph/hats/code-assist-m4.yml`（已归档），M5 使用 `ralph/hats/code-assist-m5.yml`：
+  - `plan`：`./ralph/agy.mjs`，`gemini-4-neon-medium`，`medium`，显式 `--stage plan`。
+  - `builder`：`./ralph/opencode.mjs`，`opencode-go/deepseek-v4.1-flash`，`-`，显式 `--stage builder`。
+  - `critic`：`./ralph/agy.mjs`，`gemini-4-hydrogen-medium`，`medium`，显式 `--stage critic`。
+  - `finalizer`：`./ralph/opencode.mjs`，`opencode-go/deepseek-v4.1-flash`，`-`，显式 `--stage finalizer`。
 - 各 Hat 的 `--stage` 必须由 YAML 显式传入；包装器必须解析并剥离该参数，再用于阶段归因，禁止通过 Prompt 文本猜测当前阶段。
 
 ### 4.2 4-Hat 职责与标准事件流
@@ -89,7 +89,7 @@ tryinvoice/
 
 ### 4.3 `build.done` 七项门禁
 
-- Builder 必须实际执行或通过确定性命令核查 `tests`、`lint`、`typecheck`、`audit`、`coverage`、`complexity`、`duplication`；全部通过后才能发布 `build.done`。
+- Builder 必须优先运行 `ralph-gates`（或通过确定性汇总命令）一次性核查 `tests`、`lint`、`typecheck`、`audit`、`coverage`、`complexity`、`duplication`（以返回的紧凑 JSON 摘要为准）；全部通过后才能发布 `build.done`。
 - `build.done` payload 开头必须严格使用：`tests: pass, lint: pass, typecheck: pass, audit: pass, coverage: pass, complexity: <纯数字>, duplication: pass.`。
 - `complexity` 必须填写实测最大圈复杂度纯数字且不超过 10；没有改动函数时填 `0`。禁止填写 `pass`、`<= 10` 或虚构数据。
 - 所有测试数量、覆盖率、复杂度、代码行数、路径、状态与验收结论必须来自真实执行结果。不得为了通过事件解析而猜测、预填或伪造。

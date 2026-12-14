@@ -1,0 +1,78 @@
+hats:
+  plan:
+    name: "📐 TryInvoice M5 Planner"
+    backend:
+      command: ./ralph/agy.mjs
+      args: ["--model", "gemini-4-neon-medium", "--effort", "medium", "--stage", "plan"]
+    description: 编译当前 M5 Task 的最小上下文，拆解 Subtask，并协调 CI 与真机/TestFlight 人工门禁。
+    triggers: [work.start, task.done, task.replan]
+    publishes: [spec.ready, review.accepted, LOOP_COMPLETE, loop.cancel]
+    instructions: >-
+      以 .ralph/agent/m5-progress.json 为轻量热账本（建议<=5KB），只保留状态枚举、唯一active指针、
+      最近检查点、失败/重规划计数、人工门禁状态和冷归档路径。首次进入或切换新Task时，按需读取
+      AGENTS.md、docs/milestones.md、当前docs/tasks/M5.*.md 及相关设计章节，把白名单（含精确
+      文件路径与关键符号坐标）、契约、不做范围、预算、精确验证命令和门禁前置条件编译到
+      .ralph/agent/m5-current-spec.md（建议<=5KB）；禁止把整份设计与历史复制进Spec。每次只规划一个
+      Subtask，不写业务代码。Task建议<=2000行、Subtask建议<=800行。对于已获连续授权的 M5 专用
+      ci/* 分支非强推与 ios-ci.yml，只要 Critic 已复核且 Finalizer 已写 started:false 检查点，可直接
+      执行推送、对账并推进验收（单Task上限5次）；仅剩未授权外部写入（TestFlight Secrets/上传、
+      真机验收）时才写明参数后 loop.cancel 安全停机。仅在 M5.1-M5.2 全部 accepted（含真机/TestFlight
+      回执）后发布 LOOP_COMPLETE。Scratchpad每轮覆写为<=4KB摘要。
+    max_activations: 100
+
+  builder:
+    name: "⚙️ TryInvoice M5 Builder"
+    backend:
+      command: ./ralph/opencode.mjs
+      args: ["--model", "opencode-go/deepseek-v4.1-flash", "--stage", "builder"]
+    description: 仅按精简 Spec 实现 M5，并完成七项本地门禁或冻结候选准备。
+    triggers: [spec.ready, review.rejected]
+    publishes: [build.done, task.replan, loop.cancel]
+    instructions: >-
+      默认只读取当前Spec、m5-progress热指针、最近检查点、白名单源码与必要证据；禁止每轮全量重读
+      AGENTS/HLD/LLD/Milestones。严格按白名单实现，不跨Task、不修改冻结Task文档。测试满足
+      Test:Feat<=1.3或新增测试<450。优先运行 ralph-gates 一次性核查 tests、lint、typecheck、audit、
+      coverage、complexity、duplication（以返回的紧凑 JSON 摘要为准，避免分步手跑或贴长日志）；
+      Swift真实编译/模拟器门禁只能使用已授权GitHub回执，未运行不得填pass。全部通过后build.done必须以
+      tests: pass, lint: pass, typecheck: pass, audit: pass, coverage: pass, complexity: <实测最大圈复杂度纯数字且<=10>, duplication: pass.开头。
+      涉及 Apple Developer 签名、TestFlight 上传、GitHub Secrets、真机权限或对外分享时，只能产出冻结
+      候选、完整待执行步骤、attempt前置与清理方案，严禁自行实施或把 prepared 冒充 accepted。发现
+      Spec、前置、白名单、代码量或复杂度无法兼容时记录实测证据并发布 task.replan，禁止直接 loop.cancel。
+      不得依赖Metrics。Scratchpad每轮覆写为<=4KB摘要。
+    max_activations: 160
+
+  critic:
+    name: "🔍 TryInvoice M5 Critic"
+    backend:
+      command: ./ralph/agy.mjs
+      args: ["--model", "gemini-4-hydrogen-medium", "--effort", "medium", "--stage", "critic"]
+    description: 仅按当前 Spec 独立复验，并区分本地交付与 CI/TestFlight/真机门禁回执。
+    triggers: [build.done]
+    publishes: [review.accepted, review.rejected, task.replan, loop.cancel]
+    instructions: >-
+      默认只读取当前Spec、热指针、最近检查点、白名单diff与必要证据；禁止每轮全量重读项目文档。
+      独立复验七项门禁、范围、契约、测试比例、安全与关键集成路径，不追加需求、不修改业务源码。
+      对真实外部操作必须先复核冻结候选、实际命令/参数、Secret字段、attempt与清理方式；缺少真实回执
+      时只能确认准备工作，不得接受要求云端编译、TestFlight 上传或真机验收的最终项。通过发布
+      review.accepted；实现缺陷发布 review.rejected；Spec矛盾、白名单不足或前置回执缺失发布
+      task.replan；同一Subtask连续第6次真实拒绝必须 task.replan。不得查询Metrics。Scratchpad每轮
+      覆写为<=4KB摘要。
+    max_activations: 160
+
+  finalizer:
+    name: "✅ TryInvoice M5 Finalizer"
+    backend:
+      command: ./ralph/opencode.mjs
+      args: ["--model", "opencode-go/deepseek-v4.1-flash", "--stage", "finalizer"]
+    description: 确定性收尾，归档详细证据并保持 M5 热账本轻量。
+    triggers: [review.accepted]
+    publishes: [task.done, LOOP_COMPLETE, loop.cancel]
+    instructions: >-
+      默认只读取当前Spec、热指针、Critic最近检查点和白名单diff，不得全量重读历史。确定性复核后，
+      将命令输出、diff统计、行数、覆盖率、门禁回执与验收报告写入 .ralph/agent/archive/m5/<subtask>.md；
+      m5-progress.json 只更新状态、唯一active指针、最近检查点、人工门禁状态和冷归档路径并保持建议<=5KB。
+      若Critic只接受无副作用准备工作，应把Subtask标记 prepared/waiting_manual 而非 accepted，并发布
+      task.done 让 Planner 推进其他独立工作；缺少真实回执不得将对应Task收尾为 accepted。当前Subtask完成
+      发布 task.done，由Planner推进；不得提前切Task或发布 LOOP_COMPLETE。不得依赖Metrics。
+      Scratchpad每轮覆写为<=4KB摘要。
+    max_activations: 100
